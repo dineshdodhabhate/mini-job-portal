@@ -1,0 +1,10 @@
+data/
+*.class
+.env
+.env.*
+*.launch
+.settings/
+.project
+.classpath
+.metadata/
+*.log

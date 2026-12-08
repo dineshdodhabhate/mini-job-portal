@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Job Portal | Early-career jobs</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap nav"><strong>Mini Job Portal</strong><nav aria-label="Account"><span id="identity" hidden></span> <a id="auth-link" href="#account">Sign in / Register</a> <button id="logout-button" type="button" hidden>Sign out</button></nav></div></header>
+  <main class="wrap">
+    <section class="intro">
+      <p class="label">THE FRESHER JOB BOARD</p>
+      <h1>Find your first role.</h1>
+      <p>Explore entry-level roles, compare deadlines, and try a practice application.</p>
+    </section>
+    <section id="account" class="panel account" aria-labelledby="account-title">
+      <h2 id="account-title">Your account</h2>
+      <div id="auth-actions">
+        <button id="choose-login" type="button">Sign in</button>
+        <button id="choose-register" type="button">Register</button>
+        <button id="choose-admin" type="button" hidden>Set up admin</button>
+      </div>
+      <form id="auth-form">
+        <h3 id="auth-heading">Sign in</h3>
+        <label>Email<input name="email" type="email" autocomplete="username" maxlength="120" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <p id="password-help" class="filter-note" hidden>Use at least 8 characters, including a letter and a symbol.</p>
+        <label id="setup-field" hidden>One-time setup code from the Eclipse Console<input name="adminCode" type="password" autocomplete="off" disabled></label>
+        <button id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <div id="reset-link"><button id="forgot-password" type="button">Forgot admin password?</button></div>
+      <form id="reset-form" hidden>
+        <h3>Reset your admin password</h3>
+        <label>Admin email<input name="email" type="email" autocomplete="username" maxlength="120" required></label>
+        <div><button id="request-reset" type="submit" formnovalidate>Send reset code</button> <button id="cancel-reset" type="button">Back to sign in</button></div>
+        <div id="reset-fields" hidden>
+          <label>Reset code from your email<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" spellcheck="false" required disabled></label>
+          <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required disabled></label>
+          <label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required disabled></label>
+          <p class="filter-note">Use at least 8 characters, including a letter and a symbol.</p>
+          <button id="finish-reset" type="submit" hidden>Reset password</button>
+        </div>
+        <p id="reset-message" role="status"></p>
+      </form>
+      <form id="verify-form" hidden>
+        <label>Email verification code<input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
+        <div><button type="submit">Verify email</button> <button type="button" id="send-code">Send code</button></div>
+      </form>
+      <p id="auth-message" role="status"></p>
+    </section>
+    <section id="admin-panel" class="panel" hidden>
+      <h2>Admin workspace</h2>
+      <form id="job-form">
+        <h3>Post a job</h3>
+        <label>Job title<input name="title" maxlength="100" required></label>
+        <label>Company<input name="company" maxlength="100" required></label>
+        <label>Location<input name="location" maxlength="80" required></label>
+        <label>Job type<select name="type"><option>Full-time</option><option>Internship</option><option>Part-time</option><option>Contract</option></select></label>
+        <label>Skills<input name="skills" maxlength="160" required></label>
+        <label>Description<input name="description" maxlength="1000" required></label>
+        <label>Original posting date (optional)<input name="postedOn" type="date"></label>
+        <label>Last date to apply<input name="closesOn" type="date" required></label>
+        <label>Direct application URL (optional)<input name="applyUrl" type="url" maxlength="2000" placeholder="https://..."></label>
+        <p class="filter-note">Paste the exact LinkedIn or company careers link. Leave it blank to collect applications in Mini Job Portal.</p>
+        <button type="submit">Publish job</button>
+        <p id="job-message" role="status"></p>
+      </form>
+      <div>
+        <h3>Applications received in Mini Job Portal</h3>
+        <button id="refresh-applications" type="button">Refresh applications</button>
+        <div id="admin-applications" aria-live="polite"></div>
+      </div>
+    </section>
+    <section class="listing-section" aria-labelledby="roles">
+      <h2 id="roles">Job listings</h2>
+      <div class="filters">
+        <label class="search">Search by role, city, or skill
+          <input id="search" type="search" placeholder="Try Java or Remote">
+        </label>
+        <label>Posted within
+          <select id="posted-filter">
+            <option value="all">Any time</option>
+            <option value="7">Past week (7 days)</option>
+            <option value="15">Past 15 days</option>
+            <option value="month">Past month</option>
+          </select>
+        </label>
+      </div>
+      <p class="filter-note">Application deadlines use India Standard Time.</p>
+      <p id="listing-status" role="status">Loading jobs.</p>
+      <div id="jobs" class="jobs"></div>
+    </section>
+    <section id="application" class="panel" hidden>
+      <h2 id="application-title" tabindex="-1">Apply for a role</h2>
+      <p>Use a sample résumé and practice contact details when testing.</p>
+      <form id="apply">
+        <input type="hidden" name="jobId">
+        <label>Name<input name="name" minlength="2" maxlength="80" required></label>
+        <label>Registered email<input id="applicant-email" type="email" readonly></label>
+        <label>Résumé (PDF, up to 2 MB)<input name="resumeFile" type="file" accept=".pdf,application/pdf" required></label>
+        <button type="submit">Submit application</button>
+        <p id="result" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
