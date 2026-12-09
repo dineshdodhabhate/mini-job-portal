@@ -70,6 +70,9 @@ public class MiniJobPortal {
         && GMAIL_APP_PASSWORD.matches("[A-Za-z]{16}");
     static final boolean LIVE_MAIL = GMAIL_SELECTED ? GMAIL_READY
         : MAIL_KEY != null && !MAIL_KEY.isBlank() && MAIL_FROM != null && !MAIL_FROM.isBlank();
+    // Optional test sender for admin recovery only; does not enable applicant email verification.
+    static final String ADMIN_RESET_KEY = System.getenv().getOrDefault("FIRSTROLE_ADMIN_RESET_RESEND_KEY", "").strip();
+    static final boolean RESET_MAIL = LIVE_MAIL || !ADMIN_RESET_KEY.isEmpty();
     static final HttpClient MAIL_CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     record Account(String email, String role, String salt, String hash, boolean verified) { }
     record Session(String email, Instant expires) { }
@@ -97,6 +100,7 @@ public class MiniJobPortal {
         System.out.println("Mini Job Portal: http://127.0.0.1:" + server.getAddress().getPort() + "/");
         System.out.println("Email delivery: " + (GMAIL_SELECTED ? (GMAIL_READY ? "Gmail" : "Gmail settings incomplete or invalid")
             : (LIVE_MAIL ? "Resend" : "local demo only")));
+        if (!LIVE_MAIL && RESET_MAIL) System.out.println("Admin reset email: Resend (admin only)");
         System.out.println("Keep this window open. Press Ctrl+C to stop.");
     }
 
@@ -284,7 +288,7 @@ public class MiniJobPortal {
 
 
     static void requestPasswordReset(HttpExchange ex, Map<String,String> f) throws IOException {
-        if (!LIVE_MAIL) {
+        if (!RESET_MAIL) {
             send(ex, 503, "text/plain", "Password reset email is not configured. Contact the Mini Job Portal administrator.");
             return;
         }
@@ -297,7 +301,7 @@ public class MiniJobPortal {
                 && !rateLimited("reset-send:" + email, 2) && account != null && account.role().equals("admin")) {
             String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
             try {
-                sendMail(email, "Reset your Mini Job Portal password",
+                sendResetMail(email, "Reset your Mini Job Portal password",
                     "Your one-time Mini Job Portal password reset code:\n\n" + code
                     + "\n\nIt expires in 10 minutes. Ignore this message if you did not request it.",
                     UUID.randomUUID().toString());
@@ -319,7 +323,7 @@ public class MiniJobPortal {
         }
         PasswordReset reset = RESETS.get(email);
         Account old = USERS.get(email);
-        if (!LIVE_MAIL || old == null || !old.role().equals("admin") || reset == null || !reset.expires().isAfter(Instant.now())
+        if (!RESET_MAIL || old == null || !old.role().equals("admin") || reset == null || !reset.expires().isAfter(Instant.now())
                 || reset.attempts() >= 5) {
             send(ex, 400, "text/plain", "This reset code is invalid or expired. Request a new one."); return;
         }
@@ -598,6 +602,15 @@ public class MiniJobPortal {
         throw new IOException("Gmail rejected the request (SMTP " + response + ").");
     }
 
+    static void sendResetMail(String to, String subject, String body, String ref) throws IOException {
+        if (LIVE_MAIL) {
+            sendMail(to, subject, body, ref);
+        } else if (!ADMIN_RESET_KEY.isEmpty()) {
+            sendResend(to, subject, body, ref, ADMIN_RESET_KEY, "onboarding@resend.dev");
+        } else {
+            throw new IOException("Admin reset email is not configured");
+        }
+    }
     static void sendMail(String to, String subject, String body, String ref) throws IOException {
         if (GMAIL_READY) {
             try { sendGmail(to, subject, body); }
@@ -615,10 +628,13 @@ public class MiniJobPortal {
             append(DATA.resolve("mail-outbox.tsv"), columns(Instant.now().toString(), to, subject, body));
             return;
         }
-        String json = "{" + field("from", MAIL_FROM) + ",\"to\":[\"" + escape(to) + "\"],"
+        sendResend(to, subject, body, ref, MAIL_KEY, MAIL_FROM);
+    }
+    static void sendResend(String to, String subject, String body, String ref, String key, String from) throws IOException {
+        String json = "{" + field("from", from) + ",\"to\":[\"" + escape(to) + "\"],"
             + field("subject", subject) + "," + field("text", body) + "}";
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.resend.com/emails"))
-            .timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + MAIL_KEY)
+            .timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + key)
             .header("Content-Type", "application/json").header("Idempotency-Key", ref)
             .POST(HttpRequest.BodyPublishers.ofString(json)).build();
         try {
