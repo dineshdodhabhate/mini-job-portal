@@ -89,8 +89,9 @@ public class MiniJobPortal {
             adminCode = randomToken();
             System.out.println("First-time admin setup code (keep private): " + adminCode);
         }
-        int port = args.length == 0 ? 8090 : Integer.parseInt(args[0]);
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        int port = Integer.parseInt(args.length == 0 ? System.getenv().getOrDefault("PORT", "8090") : args[0]);
+        String bindAddress = System.getenv("RAILWAY_ENVIRONMENT_ID") == null ? "127.0.0.1" : "0.0.0.0";
+        HttpServer server = HttpServer.create(new InetSocketAddress(bindAddress, port), 0);
         server.createContext("/", MiniJobPortal::route);
         server.start();
         System.out.println("Mini Job Portal: http://127.0.0.1:" + server.getAddress().getPort() + "/");
@@ -105,7 +106,8 @@ public class MiniJobPortal {
             String method = exchange.getRequestMethod();
             String host = exchange.getRequestHeaders().getFirst("Host");
             int port = exchange.getLocalAddress().getPort();
-            if (!("127.0.0.1:" + port).equalsIgnoreCase(host) && !("localhost:" + port).equalsIgnoreCase(host)) {
+            if (!("127.0.0.1:" + port).equalsIgnoreCase(host) && !("localhost:" + port).equalsIgnoreCase(host)
+                    && !(host != null && host.equalsIgnoreCase(System.getenv("RAILWAY_PUBLIC_DOMAIN")))) {
                 send(exchange, 403, "text/plain", "Open Mini Job Portal using its localhost address.");
                 return;
             }
